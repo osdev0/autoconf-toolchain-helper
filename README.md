@@ -104,10 +104,13 @@ Each macro is documented in a comment above its definition.
   the flags, and stops where the linker links it wrongly, as some do without
   failing, where the commands that the build runs on what is linked do not take
   it, or where it links only without LTO. With `script`, it also checks that
-  the linker follows linker scripts. It builds without linker relaxation where
-  only that links correctly. `TCH_TEST_LINK_WITH` does the same with other C
-  flags, and `TCH_TEST_LINK_SCRIPT` links sources of the build's own with its
-  own linker script.
+  the linker follows linker scripts. Where it links wrongly or not at all, it
+  builds with the failed-link retry flags given, if any, where that links
+  correctly
+  (e.g. `-Wa,-mno-relax -mno-relax`, as some linkers misalign or do not link
+  code left to linker relaxation). `TCH_TEST_LINK_WITH` does the same with
+  other C flags, and `TCH_TEST_LINK_SCRIPT` links sources of the build's own
+  with its own linker script.
 - `TCH_DRIVER_HAS_COMPILE_FLAG`, `TCH_DRIVER_COMPILES_WITH`,
   `TCH_DRIVER_FIRST_ACCEPTED_COMPILE_FLAG`, `TCH_DRIVER_HAS_LINK_FLAG`,
   `TCH_LINKER_HAS_FLAG`, `TCH_LINKER_HAS_Z_FLAG`, and `TCH_DRIVER_LINKS_WITH`

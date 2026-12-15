@@ -1138,54 +1138,52 @@ $tch_script/")"
     fi
 }
 
-# Some linkers misalign or do not link code that is left to linker relaxation
-# to align, so set tch_unrelaxed_c and tch_unrelaxed_cxx to the flags that
-# build without it, with the compiler and the C++ compiler, those named, and
-# tch_test_error to how the test program links with them added to their
-# compile flags, the first and second arguments, and linker flags, the third,
-# or fail if one of them takes none. A compiler is given -Wa,-mno-relax if it
-# assembles with that, which keeps the assembler from relaxing what it compiles
-# as well as what it assembles, without the linker being given --no-relax,
-# which old ones do not know, or else -mno-relax, and if the program still
-# does not link, both.
-tch_unrelax() {
-    tch_unrelaxed_c=""
-    tch_unrelaxed_cxx=""
-    tch_unrelax_drv_was="$tch_drv"
-    for tch_unrelax_drv in $tch_drivers; do
-        tch_unrelax_flags="$[1]"
-        test "x$tch_unrelax_drv" = "xc" || tch_unrelax_flags="$[2]"
-        tch_driver $tch_unrelax_drv
-        tch_unrelaxed=""
-        if tch_assembles -Wa,-mno-relax "$tch_unrelax_flags"; then
-            tch_unrelaxed="-Wa,-mno-relax"
-        elif tch_takes_flag -mno-relax "$tch_unrelax_flags" &&
-            tch_assembles -mno-relax "$tch_unrelax_flags"; then
-            tch_unrelaxed="-mno-relax"
-        fi
-        test -n "$tch_unrelaxed" || { tch_driver "$tch_unrelax_drv_was"; return 1; }
-        eval "tch_unrelaxed_$tch_unrelax_drv=\"\$tch_unrelaxed\""
+# Where the test program links wrongly or not at all, as some linkers do with
+# code left to linker relaxation to align, set tch_retry_c and tch_retry_cxx
+# to the failed-link retry flags in tch_retry_flags that the compiler and the
+# C++ compiler, those named, take, and tch_test_error to how the program links
+# with them added to their compile flags, the first and second arguments, and
+# linker flags, the third, or fail where one of them takes none. Each is given
+# the first that it takes, and if the program still does not link, all of them
+# that it takes. Compiling with LTO does not assemble, so what a compiler takes
+# is seen by assembling: a -Wa, flag where the compiler assembles with it, and
+# any other where it also takes it.
+tch_retry() {
+    tch_retry_c=""
+    tch_retry_cxx=""
+    tch_retry_all_c=""
+    tch_retry_all_cxx=""
+    tch_retry_drv_was="$tch_drv"
+    for tch_retry_drv in $tch_drivers; do
+        tch_retry_cflags="$[1]"
+        test "x$tch_retry_drv" = "xc" || tch_retry_cflags="$[2]"
+        tch_driver $tch_retry_drv
+        tch_retry_taken=""
+        for tch_retry_flag in $tch_retry_flags; do
+            case "$tch_retry_flag" in
+                -Wa,*) ;;
+                *) tch_takes_flag "$tch_retry_flag" "$tch_retry_cflags" || continue ;;
+            esac
+            tch_assembles "$tch_retry_flag" "$tch_retry_cflags" &&
+                tch_retry_taken="$tch_retry_taken $tch_retry_flag"
+        done
+        tch_retry_taken="${tch_retry_taken# }"
+        test -n "$tch_retry_taken" || { tch_driver "$tch_retry_drv_was"; return 1; }
+        eval "tch_retry_$tch_retry_drv=\"\${tch_retry_taken%% *}\""
+        tch_assembles "$tch_retry_taken" "$tch_retry_cflags" &&
+            eval "tch_retry_all_$tch_retry_drv=\"\$tch_retry_taken\""
     done
-    tch_test_link "$[1] $tch_unrelaxed_c" "$[2] $tch_unrelaxed_cxx" "$[3]"
+    tch_driver "$tch_retry_drv_was"
+    tch_test_link "$[1] $tch_retry_c" "$[2] $tch_retry_cxx" "$[3]"
     case "$tch_test_error" in
         COMPILE*|LINK*) ;;
-        *) tch_driver "$tch_unrelax_drv_was"; return 0 ;;
+        *) return 0 ;;
     esac
-    tch_unrelax_both=""
-    for tch_unrelax_drv in $tch_drivers; do
-        tch_unrelax_flags="$[1]"
-        test "x$tch_unrelax_drv" = "xc" || tch_unrelax_flags="$[2]"
-        tch_driver $tch_unrelax_drv
-        eval "tch_unrelaxed=\"\$tch_unrelaxed_$tch_unrelax_drv\""
-        test "x$tch_unrelaxed" != "x-mno-relax" &&
-            tch_takes_flag -mno-relax "$tch_unrelax_flags" &&
-            tch_assembles "-mno-relax -Wa,-mno-relax" "$tch_unrelax_flags" || continue
-        eval "tch_unrelaxed_$tch_unrelax_drv=\"-mno-relax -Wa,-mno-relax\""
-        tch_unrelax_both="yes"
-    done
-    tch_driver "$tch_unrelax_drv_was"
-    test -n "$tch_unrelax_both" || return 0
-    tch_test_link "$[1] $tch_unrelaxed_c" "$[2] $tch_unrelaxed_cxx" "$[3]"
+    test "x${tch_retry_all_c:-$tch_retry_c}/${tch_retry_all_cxx:-$tch_retry_cxx}" != \
+        "x$tch_retry_c/$tch_retry_cxx" || return 0
+    tch_retry_c="${tch_retry_all_c:-$tch_retry_c}"
+    tch_retry_cxx="${tch_retry_all_cxx:-$tch_retry_cxx}"
+    tch_test_link "$[1] $tch_retry_c" "$[2] $tch_retry_cxx" "$[3]"
 }
 
 # Some flags would have the checks fail or leave files behind.
@@ -1577,15 +1575,17 @@ AC_DEFUN([TCH_MIN_DRIVER_GNU_AS], [
     tch_driver "$tch_as_drv_was"
 ])
 
-# TCH_TEST_LINK(VAR, [script])
+# TCH_TEST_LINK(VAR, [script], [failed-link retry flags])
 # Checks that the linker links a test program correctly with the flags so far,
 # as some link wrongly without failing: they misalign code or data, leave
 # relocations that they do not know as they are, or write nothing, and, where
 # the second argument is "script", as the build links with a linker script of
 # its own, discard what the script says to KEEP or set symbols elsewhere than
 # it does. Each compiler named compiles a part of it.
-# Where it links wrongly or not at all, it is built without linker relaxation,
-# as tch_unrelax says, and if it then links correctly, so is what is built.
+# Where it links wrongly or not at all, it is built with the retry flags
+# (e.g. -Wa,-mno-relax -mno-relax, as some linkers misalign or do not link code
+# left to linker relaxation), as tch_retry says, and if it then links
+# correctly, so is what is built.
 # Checks that the commands named in TCH_TOOLCHAIN take what the linker
 # links, and that LTO works, where the flags enable it, failing as
 # TCH_TEST_RESULT says otherwise, so also where the test program cannot be
@@ -1597,34 +1597,35 @@ AC_DEFUN([TCH_TEST_LINK], [
     AC_MSG_CHECKING([whether $tch_ld_name links correctly for $tch_name])
     tch_write_test
     tch_test_link "$$1_CFLAGS" "$$1_CXXFLAGS" "$$1_LDFLAGS"
-    tch_unrelaxed_by=""
-    AS_CASE([$tch_test_error], [WRONG*|LINK*|LTO*], [
-        tch_relaxed_error="$tch_test_error"
-        tch_relaxed_compiler="$tch_test_compiler"
-        AS_IF([tch_unrelax "$$1_CFLAGS" "$$1_CXXFLAGS" "$$1_LDFLAGS"],
+    tch_retry_by=""
+    tch_retry_flags="$3"
+    AS_CASE([$tch_retry_flags:$tch_test_error], [?*:WRONG*|?*:LINK*|?*:LTO*], [
+        tch_first_error="$tch_test_error"
+        tch_first_compiler="$tch_test_compiler"
+        AS_IF([tch_retry "$$1_CFLAGS" "$$1_CXXFLAGS" "$$1_LDFLAGS"],
             [AS_CASE([$tch_test_error],
-                [""], [tch_unrelaxed_by=", with $tch_unrelaxed_c$tch_unrelaxed_cxx"
-                       AS_IF([test -n "$tch_unrelaxed_c" && test -n "$tch_unrelaxed_cxx"],
-                           [AS_IF([test "x$tch_unrelaxed_c" = "x$tch_unrelaxed_cxx"],
-                               [tch_unrelaxed_by=", with $tch_unrelaxed_c"],
-                               [tch_unrelaxed_by=", with $tch_unrelaxed_c for C and $tch_unrelaxed_cxx for C++"])])
-                       AS_IF([test -n "$tch_unrelaxed_c"],
-                           [$1_CFLAGS="$$1_CFLAGS $tch_unrelaxed_c"])
-                       AS_IF([test -n "$tch_unrelaxed_cxx"],
-                           [$1_CXXFLAGS="$$1_CXXFLAGS $tch_unrelaxed_cxx"])],
-                [COMPILE*|LINK*], [tch_test_error="$tch_relaxed_error"
-                                   tch_test_compiler="$tch_relaxed_compiler"])],
-            [tch_test_error="$tch_relaxed_error"
-             tch_test_compiler="$tch_relaxed_compiler"])
+                [""], [tch_retry_by=", with $tch_retry_c$tch_retry_cxx"
+                       AS_IF([test -n "$tch_retry_c" && test -n "$tch_retry_cxx"],
+                           [AS_IF([test "x$tch_retry_c" = "x$tch_retry_cxx"],
+                               [tch_retry_by=", with $tch_retry_c"],
+                               [tch_retry_by=", with $tch_retry_c for C and $tch_retry_cxx for C++"])])
+                       AS_IF([test -n "$tch_retry_c"],
+                           [$1_CFLAGS="$$1_CFLAGS $tch_retry_c"])
+                       AS_IF([test -n "$tch_retry_cxx"],
+                           [$1_CXXFLAGS="$$1_CXXFLAGS $tch_retry_cxx"])],
+                [COMPILE*|LINK*], [tch_test_error="$tch_first_error"
+                                   tch_test_compiler="$tch_first_compiler"])],
+            [tch_test_error="$tch_first_error"
+             tch_test_compiler="$tch_first_compiler"])
     ])
-    TCH_TEST_RESULT([$tch_unrelaxed_by])
+    TCH_TEST_RESULT([$tch_retry_by])
 ])
 
 # TCH_TEST_LINK_WITH(VAR, flags variable)
 # Checks the same of the test program compiled with the flags that a variable
 # holds in place of the C flags given, or the C++ flags given for C++, for what
 # the build compiles with those. To come after TCH_TEST_LINK, which tells
-# whether to relax.
+# which retry flags to add.
 AC_DEFUN([TCH_TEST_LINK_WITH], [
     _TCH_LANG_DRIVER
     AC_MSG_CHECKING([whether $tch_ld_name links correctly with $2 for $tch_name])
