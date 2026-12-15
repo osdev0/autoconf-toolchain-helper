@@ -3,33 +3,26 @@
 #               [tool variables], [object format], [Clang linker],
 #               [C++ compiler variable], [C++ flags variable])
 # Names the variables that hold the target toolchain and the flags given for
-# it, checks if the compiler is Clang, setting TCH_<compiler variable>_IS_CLANG
-# to yes or no, and defines the shell functions that the checks below use,
-# which leave out of the flags given those that tch_flags_without leaves out
-# for "probe", as they would have the checks fail or leave files behind. It has
-# the commands that configure runs from then on make their temporary files in a
-# directory that configure removes when it exits, as some leave them behind
-# where they are killed, as GCC 4.8's collect2 is where a check stops reading
-# what it prints. Where no linker is named, the compiler links. A C++ compiler,
-# where one is named, with its flags, is checked as the compiler is, and set up
-# for the target the same way, and links in its place. The hint is
-# what to tell the user where a compiler other than Clang targets another
-# architecture, and may refer to that of the target being checked as $tch_arch.
-# The tools are the variables of the commands that the build runs on what the
-# linker links, of nm, objcopy, objdump, readelf, size, and strip, as their
-# names start. The object format, ELF, PE, or Mach-O, is what TCH_FLAGS checks
-# the compiler to emit, going by an object that it compiles. The Clang linker
-# is what Clang is to link with where the compiler links and the flags pick no
-# linker, as -fuse-ld takes it (e.g. lld), which a cross build needs, as
-# Clang's own default runs the system's linker.
+# it, sets TCH_<compiler variable>_IS_CLANG to yes or no, and defines the shell
+# functions that the checks use, which leave out of the flags given what would
+# have the checks fail or leave files behind, as tch_flags_without does for
+# "probe". Where no linker is named, the compiler links. A C++ compiler, where
+# one is named, is checked and set up as the compiler is, and links in its
+# place. The hint is what to tell the user where a compiler other than Clang
+# targets another architecture, which it may call $tch_arch. The tools are the
+# variables, whose names start as the commands' do, of the nm, objcopy,
+# objdump, readelf, size, and strip that the build runs on what the linker
+# links. TCH_FLAGS checks that compilers emit objects of the format, ELF, PE,
+# or Mach-O. The Clang linker is what Clang links with where the compiler links
+# and the flags pick none, as -fuse-ld takes it (e.g. lld), as Clang's own
+# default runs the system's linker, which a cross build cannot use.
 #
-# The macros below that compile do so with the compiler of the language that
-# AC_LANG has, C or C++, and add to <VAR>_CFLAGS or <VAR>_CXXFLAGS, as in
+# The macros below compile with the compiler of the language that AC_LANG has,
+# C or C++, and add to <VAR>_CFLAGS or <VAR>_CXXFLAGS, as in
 # AC_LANG_PUSH([C++]) TCH_DRIVER_HAS_COMPILE_FLAG([KERNEL], [-fno-rtti])
-# AC_LANG_POP([C++]). The checks of a project itself may use them, and of what
-# starts with tch_, $tch_name, what is being checked, $tch_ld_name, its linker,
-# and tch_capture, tch_why_failed, and tch_cc_run. The rest is private to these
-# macros.
+# AC_LANG_POP([C++]). A project's own checks may use them, and, of what starts
+# with tch_, $tch_name, what is being checked, $tch_ld_name, its linker, and
+# tch_capture, tch_why_failed, and tch_cc_run. The rest is private.
 # _TCH_ARG10(arguments)
 # The tenth of the arguments, or nothing, found by shifting, as OpenBSD's m4
 # takes $10, which m4_argn uses too, for $1 and a 0.
@@ -97,9 +90,9 @@ TCH_$9_IS_CLANG="$tch_cxx_is_clang"
 AC_SUBST([TCH_$9_IS_CLANG])
 ])
 
-# Make the compiler of a language, c or cxx, the one that the checks run, as
-# tch_cc, with its flags given, tch_cflags, its Clang target, tch_clang, the
-# language to give -x, tch_lang, and the suffix of its flags, tch_suffix.
+# Make the compiler of a language, c or cxx, the one that the checks run:
+# tch_cc, with tch_cflags, its flags given, tch_clang, its Clang target,
+# tch_lang, its language for -x, and tch_suffix, that of its flags.
 tch_driver() {
     if test "x$[1]" = "xcxx"; then
         tch_cc="$tch_cxx_cc"
@@ -122,9 +115,8 @@ tch_driver() {
     fi
 }
 
-# Set the same of the compiler that links, with an l after tch_, and its
-# language as tch_ldrv: the C++ compiler, where one is named, or else the
-# compiler.
+# The same for the compiler that links, the C++ one where one is named, with
+# an l after tch_, and tch_ldrv, its language.
 tch_link_driver() {
     tch_driver_was="$tch_drv"
     if test -n "$tch_cxx_cc"; then
@@ -151,8 +143,8 @@ tch_capture() {
     return $tch_status
 }
 
-# Run the compiler with the Clang target of what is being checked, as the build
-# does, the same way, with tch_plain last.
+# Run the compiler that way, with its Clang target, as the build does, and
+# tch_plain last.
 tch_cc_exec() {
     tch_capture $tch_cc $tch_clang "$[@]" $tch_plain
 }
@@ -173,10 +165,10 @@ tch_object_format() {
     esac
 }
 
-# Print why the last command that tch_capture ran failed: the first line of
-# its diagnostics that is neither a warning or a note nor says where one is,
-# as the assembler's heading of its messages does, past what collect2 prints
-# for --version, or else its exit status.
+# Print why the command that tch_capture ran last failed: the first line of
+# its diagnostics that is no warning or note, nor says where one is, as the
+# assembler's heading does, past what collect2 prints for --version, or else
+# its exit status.
 tch_why_failed() {
     printf '%s\n' "$tch_diagnostics" | $AWK '
         /^collect2 version / { getline; next }
@@ -185,15 +177,15 @@ tch_why_failed() {
         { print; exit }' | $GREP . || echo "it exited with status $tch_status"
 }
 
-# Print an extended regular expression for the name of a flag, up to any "=",
-# with the dashes after the first made optional, as compilers leave the value
-# out or spell the flag differently.
+# Print an extended regular expression for a flag's name, up to any "=", with
+# the dashes after the first optional, as compilers leave the value out or
+# spell the flag differently.
 tch_flag_name() {
     printf '%s\n' "$[1]" | $SED 's/=.*//; s/^-//; s/-/-?/g; s/^/-/'
 }
 
-# Succeed if tch_diagnostics name a flag. The name has to stand on its own,
-# as "-pie" would otherwise be found inside a complaint about "-no-pie".
+# Succeed if tch_diagnostics name a flag, which has to stand on its own, as
+# "-pie" would otherwise be found in a complaint about "-no-pie".
 tch_flag_is_named() {
     tch_named="[[^[:alnum:]]]$(tch_flag_name "$[1]")([[^-[:alnum:]]]|\$)"
     printf '%s\n' "$tch_diagnostics" | $EGREP -q "(error|warning|note):.*$tch_named"
@@ -216,10 +208,10 @@ tch_compile_error() {
     tch_cc_run "$[@]" -c -o /dev/null || tch_why_failed
 }
 
-# Succeed if the compiler fails to compile with flags, the first argument,
-# after compile flags, the second, and with the source, the rest, where it
-# compiles without them, or fails otherwise, so that a build that fails anyway
-# stops at what fails it in the first place.
+# Succeed if the compiler fails to compile the source, the arguments after the
+# second, with flags, the first, after compile flags, the second, but not
+# without them, or fails otherwise, so that a build that fails anyway stops at
+# what fails it first.
 tch_breaks_with() {
     tch_breaking="$[1]"
     tch_breaking_cflags="$[2]"
@@ -231,9 +223,9 @@ tch_breaks_with() {
 }
 
 # Succeed if flags, the first argument, break compiling with compile flags, the
-# second, whatever its diagnostics call them, as the build compiles, then
-# without LTO, where it uses LTO, as what it compiles without LTO takes the
-# flags too, then assembling, as it may assemble with the same flags.
+# second, whatever the diagnostics call them: as the build compiles, then
+# without LTO, as what is compiled without it takes the flags too, then
+# assembling, as the build may assemble with the flags.
 tch_breaks() {
     tch_breaks_with "$[1]" "$[2]" -x $tch_lang /dev/null && return 0
     if tch_enables_lto "$tch_cc $tch_cflags $[2]"; then
@@ -243,9 +235,8 @@ tch_breaks() {
 }
 
 # Succeed if the compiler takes a flag, the first argument, after compile
-# flags, the second: no diagnostic names it, as some compilers only warn about
-# the flags they do not take, and it does not break compiling, as tch_breaks
-# says.
+# flags, the second: no diagnostic names it, as some compilers only warn of the
+# flags that they do not take, and it does not break compiling.
 tch_takes_flag() {
     tch_cc_run $[2] $[1] -c -x $tch_lang /dev/null -o /dev/null
     ! tch_flag_is_named "$[1]" && ! tch_breaks "$[1]" "$[2]"
@@ -266,8 +257,8 @@ tch_ld_flag() {
 }
 
 # Print the help of the linker, given the compile flags of the compiler that
-# links and the linker flags of what is being checked, which that compiler
-# links with where it links.
+# links and the linker flags of what is being checked, as the compiler links
+# with both.
 tch_ld_help() {
     if test -n "$tch_ld"; then
         LC_ALL=C $tch_ld --help 2>/dev/null
@@ -284,7 +275,7 @@ tch_ld_lists_flag() {
 }
 
 # Print the diagnostics of linking nothing with linker arguments, given after
-# the compile flags and the linker flags as tch_ld_help takes them.
+# the flags that tch_ld_help takes.
 tch_ld_link_nothing() {
     tch_link_cflags="$[1]"
     tch_link_ldflags="$[2]"
@@ -303,8 +294,7 @@ tch_version_line() {
     LC_ALL=C "$[@]" --version 2>/dev/null </dev/null | $SED 1q
 }
 
-# The same for the linker, given the compile flags and the linker flags as
-# tch_ld_help takes them.
+# The same for the linker, given the flags that tch_ld_help takes.
 tch_ld_banner() {
     if test -n "$tch_ld"; then
         tch_version_line $tch_ld
@@ -314,12 +304,12 @@ tch_ld_banner() {
     fi
 }
 
-# Print what a command is, and its version, from the first line of what it
-# prints for --version, read from standard input, as "LD 2.42", "GOLD 2.42",
-# or "GNU 2.42" for GNU ld, gold, and the other commands of GNU binutils, by
-# the release of binutils, past anything in parentheses, as distributions put
-# numbers of their own there, as "LLD 18.1" or "LLVM 18.1" for LLD and the
-# other commands of LLVM, as "NASM 2.16" for nasm, or nothing.
+# Print what a command is, and its version, from the first line of its
+# --version on standard input: "LD 2.42", "GOLD 2.42", or "GNU 2.42" for GNU
+# ld, gold, and the rest of GNU binutils, by the release of binutils, past
+# anything in parentheses, where distributions put numbers of their own, "LLD
+# 18.1" or "LLVM 18.1" for LLD and the rest of LLVM, "NASM 2.16" for nasm, or
+# nothing.
 tch_version_of() {
     $SED -n -e '1s/^GNU gold [[^0-9]]*\([[0-9]][[0-9.]]*\).*/GOLD \1/p' \
         -e '1s/^NASM version \([[0-9]][[0-9.]]*\).*/NASM \1/p' \
@@ -331,9 +321,9 @@ tch_version_of() {
         -e 's/^OVERVIEW: [[a-z]]* tool$/LLVM 7/p' | $SED 1q
 }
 
-# Print the same of a command, given as its words, from what it prints for
-# --version, or -v or --help where it does not know that, as LLVM 7's objcopy
-# and strip print help alone, and nasm before 2.15 knows only -v.
+# Print the same of a command, given as its words, from its --version, or -v
+# or --help, as LLVM 7's objcopy and strip print help alone, and nasm before
+# 2.15 knows only -v.
 tch_tool_version() {
     { LC_ALL=C "$[@]" --version || LC_ALL=C "$[@]" -v || LC_ALL=C "$[@]" --help; } 2>/dev/null </dev/null |
         tch_version_of
@@ -356,9 +346,9 @@ tch_tool_kind_name() {
 # Succeed if the linker with a banner, the second argument, is the one that a
 # -fuse-ld flag, the first, asks for. A path can have any name, and ld is LLD
 # on some systems, so this goes by the banner of the linker asked for, if it
-# runs, and by its name only if it is not a path. The name is the part after
-# any target, as in aarch64-linux-ld.bfd, and before any version, as in
-# ld.lld-18. GNU ld calls itself ld, not bfd.
+# runs, and by its name, without any target or version (as in
+# aarch64-linux-ld.bfd or ld.lld-18), only if it is not a path. GNU ld calls
+# itself ld, not bfd.
 tch_runs_fuse_ld() {
     tch_fuse="${1#-fuse-ld=}"
     tch_fuse_banner=""
@@ -378,9 +368,9 @@ tch_runs_fuse_ld() {
     printf '%s\n' "$[2]" | $EGREP -qi "(^|[[^[:alnum:]]])$tch_fuse_name([[^[:alnum:]]]|\$)"
 }
 
-# Print the -fuse-ld flag that the flags, given as the compile flags and the
-# linker flags of what is being checked, pick the linker with, but where
-# --ld-path, of Clang's, wins over any, or nothing.
+# Print the last -fuse-ld flag among the flags, given as tch_ld_help takes
+# them, or nothing, as also where Clang's --ld-path, which wins over any, is
+# among them.
 tch_picked_ld() {
     tch_picked=""
     for tch_flag in $tch_lcc $tch_lcflags $[1] $tch_ldflags $[2]; do
@@ -392,11 +382,10 @@ tch_picked_ld() {
     test "x$tch_picked" = "xnone" || printf '%s\n' "$tch_picked"
 }
 
-# Set tch_via_driver to yes if Clang hands the link of what is being checked,
-# given the compile flags and the linker flags as tch_ld_help is, over to
-# another compiler driver, which it passes the linker flags on to as they are,
-# where a linker that it runs itself is given them translated, or else to no.
-# The driver it picks need not be named "gcc" at all.
+# Set tch_via_driver to yes if Clang, given the flags that tch_ld_help takes,
+# hands the link over to another compiler driver, which need not be named
+# "gcc", seen by the linker flags being passed on as they are rather than
+# translated for a linker, or else to no.
 tch_links_via_driver() {
     tch_via_driver="no"
     LC_ALL=C $tch_lcc $tch_lclang $tch_lcflags $[1] $tch_ldflags $[2] \
@@ -527,9 +516,8 @@ tch_relr_loads() {
 
 # Succeed if the compiler that links, where it links, takes a flag, the first
 # argument, when linking nothing after its compile flags, the second, and
-# linker flags, the third:
-# no diagnostic names it, as Clang warns of flags it ignores, and it does not
-# have linking fail where it does not without it.
+# linker flags, the third: no diagnostic names it, as Clang warns of the flags
+# that it ignores, and linking does not fail with it but not without.
 tch_links_with_flag() {
     tch_unused=""
     test "x$tch_lcc_is_clang" = "xno" || tch_unused="-Wunused-command-line-argument"
@@ -544,16 +532,15 @@ tch_links_with_flag() {
 }
 
 # Print flags, the arguments after the first, without those that the first
-# says to leave out: those that name files, which may not be made yet, or be
-# found through flags that only the build's commands have, that have the
-# compiler write files besides its output, or that have it print more or
-# otherwise, for "probe", and for "test", also those that the test program
-# that tch_test_link links is not built with: those that need a runtime, a
-# plugin, or the whole program, that move functions, that name what only the
-# build has, or that make the linker stricter. Libraries and objects are left
-# out as well. The flags are of the compiler, or of the linker where it is not
-# the compiler that links and the first argument ends in "-ld". Each flag is
-# taken along with the value that follows it, if it takes one.
+# says to leave out. For "probe": those that name files, which may not be made
+# yet, or be found only through the build's own flags, and those that have the
+# compiler write other files, or print more or otherwise. For "test", also
+# those that the test program is not built with: those that need a runtime, a
+# plugin, or the whole program, move functions, name what only the build has,
+# or make the linker stricter. Libraries and objects are left out too. The
+# flags are the compiler's, or the linker's where the compiler does not link
+# and the first argument ends in "-ld". A flag that takes a value is taken with
+# it.
 tch_flags_without() {
     tch_without_mode="${1%-ld}"
     tch_without_kind="cc"
@@ -774,8 +761,8 @@ int tch_entry(void) {
 #endif
 TCH_EOF
     cat >conftest_part.c <<'TCH_EOF'
-/* The part of the test program that each compiler compiles, with LTO where
-   the build uses it, and which the rest calls, and is called by. */
+/* The part of the test program that each compiler compiles, with LTO where the
+   build uses it, and which the rest calls, and is called by. */
 #ifdef __cplusplus
 extern "C" {
 #endif
@@ -1077,23 +1064,20 @@ tch_test_script() {
         tch_link_error "$tch_test_wrong"
 }
 
-# Link the test program, with the compile flags of the compiler and of the C++
-# compiler, the first two arguments, and linker flags, the third, then run the
-# commands that tch_tools names on it, then link it again with the parts in
-# conftest_part.c compiled with LTO by the compilers whose flags enable it, if
-# any, and if that fails, again without. Set tch_test_error to COMPILE or LINK
-# if the program cannot be compiled or linked, WRONG if it is linked wrongly,
-# the variable of a command that fails when it runs, or LTO if it links only
-# without LTO, and why, or else to nothing, or to SKIP where what is built is
-# not ELF, as the test program is an ELF one. The assertions in its linker
-# script fail the link where it goes wrong, but for relocations that the linker
-# does not know, which some only mention, so any mention is taken for one, as
-# is a link that writes nothing, and for where functions end up under LLD,
-# which its map tells. It is compiled without LTO first. The parts in
-# conftest_part.c are called by the rest, which no undefined symbol may be left
-# in, so that the link fails where the linker leaves out what LTO compiles. The
-# reason given says so where the linker takes an LTO object for a linker
-# script, as gold does with those that no plugin of its reads.
+# Link the test program with the compile flags of the compiler and of the C++
+# compiler, the first two arguments, and linker flags, the third, run the
+# commands that tch_tools names on it, then link it again with conftest_part.c
+# compiled with LTO by the compilers whose flags enable it, if any, and if that
+# fails, without. Set tch_test_error to COMPILE, LINK, WRONG (linked wrongly),
+# the variable of a command that fails, or LTO (links only without it), and
+# why, or else to nothing, or to SKIP where what is built is not ELF, as the
+# test program is. The linker script's assertions fail a wrong link but for
+# unknown relocations, which some linkers only mention, so any mention counts,
+# as does a link that writes nothing, and LLD's map tells where functions end
+# up. The rest calls conftest_part.c, and no symbol may be left undefined, so
+# that the link fails where the linker leaves out what LTO compiles. gold takes
+# an LTO object that no plugin of its reads for a linker script, which the
+# reason says.
 tch_test_link() {
     tch_test_error="SKIP"
     test "x$tch_links_elf" = "xyes" || return 0
@@ -1240,9 +1224,9 @@ tch_c_flags="$(tch_flags_without probe $tch_c_flags)"
 tch_cxx_flags="$(tch_flags_without probe $tch_cxx_flags)"
 tch_ldflags="$(tch_flags_without probe-ld $tch_ldflags)"
 
-# Flags undoing those of the compilers and the flags given that would keep a
-# flag from being found in the diagnostics, which give its name and what is
-# wrong with it on one line, without colours.
+# Flags undoing what in the compilers and the flags given would keep a flag
+# from being found in the diagnostics, which give its name and what is wrong
+# with it on one line, without colours.
 tch_plain=""
 case " $tch_c_cc $tch_c_flags $tch_cxx_cc $tch_cxx_flags $tch_ldflags " in
     *" -fdiagnostics-color "*|*" -fdiagnostics-color="*)
@@ -1354,10 +1338,8 @@ AC_DEFUN([TCH_FLAGS], [
                      [unknown], [AC_MSG_ERROR([$tch_cc does not emit $tch_format objects for $2])],
                      [AC_MSG_ERROR([$tch_cc emits $tch_object objects for $2, not $tch_format ones])])])
         ])
-        # Whether what is built is ELF, as the test program of TCH_TEST_LINK
-        # is an ELF one, and the build relies on how GNU ld, gold, and LLD
-        # link those, going by what the compiler that links writes, as Clang
-        # before 17 does not define __ELF__ for all ELF targets.
+        # The test program of TCH_TEST_LINK is an ELF one, and the linker
+        # checks are about how GNU ld, gold, and LLD link ELF objects.
         AS_IF([test "x$tch_suffix" = "x$tch_lsuffix"], [
             tch_links_elf="no"
             test "x$tch_object" != "xELF" || tch_links_elf="yes"
@@ -1408,7 +1390,7 @@ m4_define([_TCH_LINK_FLAGS], [eval "tch_lvflags=\"\$$1_$tch_lsuffix\""])
 # TCH_DRIVER_COMPILES_SOURCE(VAR, what it says, source, error)
 # Checks that the compiler compiles a source, given as its text, with the flags
 # so far, for checks of a project's own, such as that -malign-double aligns
-# 64-bit types to 8 bytes, as Clang before 9 takes it and ignores it, and stops
+# 64-bit types to 8 bytes, which Clang before 9 takes and ignores, and stops
 # with the error otherwise. The checking line asks "whether <the compiler>
 # <what it says> for <what is built>". The source has no "'" in it.
 AC_DEFUN([TCH_DRIVER_COMPILES_SOURCE], [
@@ -1425,10 +1407,9 @@ AC_DEFUN([TCH_DRIVER_COMPILES_SOURCE], [
 # of an empty source with the flags so far, in hexadecimal (e.g. 0x00000041),
 # match a shell pattern, for checks of a project's own, such as that the soft
 # float ABI that -mabi=lp64s asks for is recorded, as Clang 16 does not, and
-# stops with the error otherwise, as TCH_DRIVER_COMPILES_SOURCE does. It
-# compiles without LTO, which would write bitcode with no such header instead,
-# and od is given -v, as it may otherwise write "*" for a line like the one
-# before.
+# stops with the error otherwise, as TCH_DRIVER_COMPILES_SOURCE does. LTO would
+# write bitcode instead, and od without -v may write "*" for a line like the
+# one before.
 AC_DEFUN([TCH_DRIVER_ELF_FLAGS], [
     _TCH_LANG_DRIVER
     AC_MSG_CHECKING([whether $tch_cc $2 for $tch_name])
@@ -1466,9 +1447,8 @@ AC_DEFUN([TCH_DRIVER_FIRST_ACCEPTED_COMPILE_FLAG], [
 ])
 
 # TCH_DRIVER_HAS_COMPILE_FLAG(VAR, flag, [action if not taken])
-# Adds a flag to <VAR>_CFLAGS, or <VAR>_CXXFLAGS for C++, unless a diagnostic
-# of the compiler names it, as some compilers only warn about the flags they do
-# not take, or it breaks compiling, as tch_breaks says.
+# Adds a flag to <VAR>_CFLAGS, or <VAR>_CXXFLAGS for C++, if the compiler takes
+# it, as tch_takes_flag says.
 AC_DEFUN([TCH_DRIVER_HAS_COMPILE_FLAG], [
     _TCH_LANG_DRIVER
     AC_MSG_CHECKING([whether $tch_cc accepts $2 for $tch_name])
@@ -1496,18 +1476,18 @@ AC_DEFUN([TCH_DRIVER_COMPILES_WITH], [
 
 # TCH_LINKER(VAR, [minimum LLD version], [minimum GNU ld version],
 #            [minimum gold version])
-# Checks that the linker is GNU ld, gold, or LLD, going by its banner, where
-# what is built is ELF, as the build relies on how these link ELF objects, and
-# none older than the minimum given for it, GNU ld and gold by the release of
-# binutils that they come with, where a minimum of none refuses it. Where a
-# compiler links, it also checks that the linker that runs is the one -fuse-ld
-# asks for, as some compilers ignore it on some targets, and has Clang link as
-# for Linux on the same architecture, where it runs the linker itself, with
-# that target's configuration files kept out, where it hands the link over to
-# another compiler driver, as it does on some targets, or runs another linker,
-# as Clang 10 and older do for RISC-V. Where the flags of a compiler that is
-# Clang enable LTO, it gives LTO what Clang leaves out of LTO objects. A linker
-# that prints no banner is left to TCH_TEST_LINK.
+# Checks that the linker is GNU ld, gold, or LLD, by its banner, where what is
+# built is ELF, as the build relies on how these link ELF objects, and that it
+# is no older than any minimum given for it, GNU ld and gold by the release of
+# binutils, which none refuses outright. Where a compiler links, it also checks
+# that the linker that runs is the one that -fuse-ld asks for, as some
+# compilers ignore it on some targets, and has Clang link as for Linux on the
+# same architecture, where it runs the linker itself, without that target's
+# configuration files, where it hands the link over to another compiler
+# driver, as it does on some targets, or runs another linker, as Clang 10 and
+# older do for RISC-V. Where the flags of a Clang enable LTO, it gives LTO what
+# Clang leaves out of LTO objects. A linker that prints no banner is left to
+# TCH_TEST_LINK.
 AC_DEFUN([TCH_LINKER], [
     _TCH_LINK_FLAGS([$1])
     AS_IF([test -z "$tch_ld" && test "x$tch_lcc_is_clang" = "xyes"], [
@@ -1589,14 +1569,14 @@ AC_DEFUN([TCH_LINKER], [
 
 # TCH_MIN_DRIVER_GNU_AS(VAR, minimum version)
 # Checks that the assembler that each compiler runs with the flags so far is no
-# older than the minimum, a release of GNU binutils, if it is GNU as, going by
-# the banner that it gives when run alone, as one too old for what the compiler
-# passes it fails before giving one, where a minimum of none refuses GNU as. It
-# is found in the commands that the compiler prints, quoted or not, as "as", or
-# as "gas", as several systems name GNU binutils with a g before them, such as
-# OpenBSD, whose GCC runs it so, maybe after a target. Clang assembles itself
-# unless told not to, which its own version covers. Linkers and the other tools
-# are known by their banners, whatever their names.
+# older than the minimum, a release of GNU binutils, if it is GNU as, which
+# none refuses outright. GNU as is asked for its banner on its own, as one too
+# old for what the compiler passes fails before giving one. It is found in the
+# commands that the compiler prints, quoted or not, as "as" or "gas", maybe
+# after a target, as several systems, such as OpenBSD, name GNU binutils with a
+# g before them. Clang assembles itself unless told not to, which its own
+# version covers. Linkers and the other tools are known by their banners,
+# whatever their names.
 AC_DEFUN([TCH_MIN_DRIVER_GNU_AS], [
     tch_as_drv_was="$tch_drv"
     for tch_as_drv in $tch_drivers; do
@@ -1698,10 +1678,10 @@ AC_DEFUN([TCH_TEST_LINK_WITH], [
 # ones for C++, with the flags so far and without LTO, as the test program is,
 # and links them with a linker script of the build's own and the linker flags
 # so far, stopping as TCH_TEST_RESULT says where that fails, or goes wrong, as
-# the pattern, an extended regular expression for what the assertions of the
-# script say, tells. The names of the files are to start with conftest, for
-# configure to remove them, and the objects are named after the sources, which
-# end in .c. To come after an AC_MSG_CHECKING of the build's own.
+# the pattern, an extended regular expression for what the script's assertions
+# say, tells. The files' names start with conftest, for configure to remove
+# them, and the sources' end in .c. To come after an AC_MSG_CHECKING of the
+# build's own.
 AC_DEFUN([TCH_TEST_LINK_SCRIPT], [
     _TCH_LANG_DRIVER
     tch_test_script "$$1_CFLAGS" "$$1_CXXFLAGS" "$$1_LDFLAGS" '$2' '$4' $3
@@ -1792,10 +1772,10 @@ AC_DEFUN([TCH_DRIVER_LINKS_WITH], [
 
 # TCH_TOOL(variable, what needs it, minimums)
 # Checks that the command that a variable holds is no older than the minimum
-# given for what it is, going by its banner, as tch_tool_version tells,
-# with the minimums given as words in pairs (e.g. "GNU 2.38 LLVM 8" or "NASM
-# 2.12", or "LD 2.38 GOLD 2.38 LLD 8" for a linker), where a minimum of none
-# refuses it. A command of none of those given passes.
+# given for what it is, by its banner, as tch_tool_version tells, the minimums
+# given as words in pairs (e.g. "GNU 2.38 LLVM 8" or "NASM 2.12", or "LD 2.38
+# GOLD 2.38 LLD 8" for a linker), which none refuses outright. A command of
+# none of those given passes.
 AC_DEFUN([TCH_TOOL], [
     AC_MSG_CHECKING([for the version of $$1])
     tch_tool="$(tch_tool_version $$1)"

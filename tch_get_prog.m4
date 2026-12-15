@@ -1,8 +1,8 @@
 # TCH_GET_PROG(UPPERCASEVAR, [default command], ['tool' if toolchain],
 #              ['no-err' to warn instead of fail])
-# Resolves VAR to an absolute program path, honouring a user-supplied value if
-# there is one, and errors out when nothing usable is found. TCH_<VAR>_FOUND
-# says whether it was found.
+# Sets VAR to the absolute path of the program that the user gives, or else
+# of the default, failing, or warning, where none is found. TCH_<VAR>_FOUND
+# says whether one was.
 AC_DEFUN([TCH_GET_PROG], [
     AC_REQUIRE([TCH_REL2ABS])
     if test "x${$1+set}" = "xset"; then

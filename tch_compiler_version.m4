@@ -1,8 +1,8 @@
 # TCH_COMPILER_VERSION(what is built, minimum GCC version,
 #                      [minimum Clang version])
 # Checks that each compiler that TCH_TOOLCHAIN names is GCC or Clang no older
-# than the minimum given for it, if any, going by the macros that it defines. A
-# minimum of none refuses it.
+# than any minimum given for it, by the macros that it defines, which none
+# refuses outright.
 AC_DEFUN([TCH_COMPILER_VERSION], [
     tch_version_drv_was="$tch_drv"
     for tch_version_drv in $tch_drivers; do

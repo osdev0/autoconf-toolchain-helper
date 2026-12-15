@@ -1,7 +1,6 @@
 # TCH_REL2ABS
-# Defines tch_rel2abs, which portably converts relative paths into absolute
-# paths: it prints a command, given as words, with the path of its first word
-# made absolute where it has a directory.
+# Defines tch_rel2abs, which prints a command, given as words, with its first
+# word made an absolute path where it has a directory.
 AC_DEFUN([TCH_REL2ABS], [
 tch_rel2abs() {
     tch_rel2abs_first=true
