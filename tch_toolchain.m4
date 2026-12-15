@@ -71,6 +71,8 @@ mkdir -p "$tch_tmpdir" && TMPDIR="$tch_tmpdir" && export TMPDIR
 
 tch_c_is_clang=""
 tch_cxx_is_clang=""
+tch_c_version=""
+tch_cxx_version=""
 m4_ifnblank([$1], [
 AC_MSG_CHECKING([whether $tch_c_cc is Clang])
 AS_IF([$tch_c_cc --version 2>/dev/null | $GREP -q '^Target: '],
@@ -99,6 +101,7 @@ tch_driver() {
         tch_cflags_name="$tch_cxx_flags_name"
         tch_cflags="$tch_cxx_flags"
         tch_cc_is_clang="$tch_cxx_is_clang"
+        tch_cc_version="$tch_cxx_version"
         tch_clang="$tch_cxx_clang"
         tch_lang="c++"
         tch_suffix="CXXFLAGS"
@@ -108,6 +111,7 @@ tch_driver() {
         tch_cflags_name="$tch_c_flags_name"
         tch_cflags="$tch_c_flags"
         tch_cc_is_clang="$tch_c_is_clang"
+        tch_cc_version="$tch_c_version"
         tch_clang="$tch_c_clang"
         tch_lang="c"
         tch_suffix="CFLAGS"
@@ -341,6 +345,20 @@ tch_tool_kind_name() {
         NASM*) echo "nasm" ;;
         *) echo "$[1]" ;;
     esac
+}
+
+# Stop where a version, the second argument, of what tch_version_of tells, or
+# GCC or Clang, the first, is older than the oldest that the checks work with,
+# saying what it is, the third.
+tch_base_floor() {
+    case "$[1]" in
+        GCC) tch_base="4.8" ;;
+        Clang|LLD|LLVM) tch_base="6" ;;
+        *) return 0 ;;
+    esac
+    AS_VERSION_COMPARE([$[2]], [$tch_base],
+        [tch_needed="$(tch_tool_kind_name "$[1]") $tch_base or later"
+         AC_MSG_ERROR([$[3], but $tch_needed is required])])
 }
 
 # Succeed if the linker with a banner, the second argument, is the one that a
@@ -667,7 +685,8 @@ tch_flags_without() {
 # the compiler that links compiles, and conftest_part.c and conftest_asm.S,
 # which each compiler builds, as TCH_PART_CC or TCH_PART_CXX says, and its
 # linker script, conftest.lds, whose assertions fail the link where it goes
-# wrong. The script uses only what LLD 4, GNU ld 2.17, and gold 2.24 take.
+# wrong. The script uses only what LLD 6, GNU ld 2.17, and gold 2.24 take, so
+# no && or ||, which LLD 6 lacks.
 tch_write_test() {
     cat >conftest_link.c <<'TCH_EOF'
 #ifdef __cplusplus
@@ -1270,6 +1289,46 @@ tch_drivers=""
 test -z "$tch_c_cc" || tch_drivers="c"
 test -z "$tch_cxx_cc" || tch_drivers="$tch_drivers cxx"
 AS_IF([test -z "$tch_drivers"], [AC_MSG_ERROR([TCH_@&t@TOOLCHAIN names no compiler])])
+
+# The compilers have to be GCC or Clang, as the checks cannot vouch for others,
+# and no older than the oldest that the checks work with, by the macros that
+# they define, taken without the flags, which they may be too old for.
+for tch_version_drv in $tch_drivers; do
+    tch_driver $tch_version_drv
+    tch_compiler="GCC"
+    tch_macros="__GNUC__ __GNUC_MINOR__"
+    AS_IF([test "x$tch_cc_is_clang" = "xyes"],
+        [tch_compiler="Clang"
+         tch_macros="__clang_major__ __clang_minor__"])
+    AC_MSG_CHECKING([for the version of $tch_cc])
+    AS_IF([tch_capture $tch_cc -dM -E -x $tch_lang /dev/null], [],
+        [AC_MSG_RESULT([unknown])
+         tch_why="$(tch_why_failed)"
+         AC_MSG_ERROR([$tch_cc does not work: $tch_why])])
+    tch_version="$($tch_cc -dM -E -x $tch_lang /dev/null 2>/dev/null |
+        $AWK -v macros="$tch_macros" '
+            BEGIN { split(macros, name, " ") }
+            $[2] == name[[1]] { major = $[3] }
+            $[2] == name[[2]] { minor = $[3] }
+            END { if (major != "") print major "." minor }')"
+    AS_IF([test -n "$tch_version"],
+        [AC_MSG_RESULT([$tch_compiler $tch_version])],
+        [AC_MSG_RESULT([unknown])
+         AC_MSG_ERROR([$tch_cc is neither GCC nor Clang])])
+    tch_base_floor "$tch_compiler" "$tch_version" "$tch_cc is $tch_compiler $tch_version"
+    eval "tch_${tch_version_drv}_version=\"\$tch_version\""
+done
+
+# The LLVM commands that the build runs on what is linked, no older than the
+# oldest that the checks work with.
+for tch_tool in $tch_tools; do
+    eval "tch_tool_command=\"\$$tch_tool\""
+    test -n "$tch_tool_command" || continue
+    tch_tool_is="$(tch_tool_version $tch_tool_command)"
+    test -z "$tch_tool_is" ||
+        tch_base_floor "${tch_tool_is%% *}" "${tch_tool_is@%:@* }" \
+            "$tch_tool_command is $(tch_tool_kind_name "${tch_tool_is%% *}" of) ${tch_tool_is@%:@* }"
+done
 tch_driver ${tch_drivers%% *}
 tch_link_driver
 ])
@@ -1557,6 +1616,7 @@ AC_DEFUN([TCH_LINKER], [
     tch_lld_version=""
     test "x$tch_ld_kind" != "xLLD" || tch_lld_version="$tch_ld_version"
     tch_ld_kind_name="$(tch_tool_kind_name "$tch_ld_kind")"
+    tch_base_floor "$tch_ld_kind" "$tch_ld_version" "$tch_ld_name is $tch_ld_kind_name $tch_ld_version"
     AS_CASE([$tch_ld_minimum],
         [""], [],
         [none],
@@ -1834,6 +1894,7 @@ AC_DEFUN([TCH_TOOL], [
         fi
     done
     tch_tool_is="$$1 is $(tch_tool_kind_name "$tch_tool_kind" of) ${tch_tool#* }"
+    test -z "$tch_tool" || tch_base_floor "$tch_tool_kind" "${tch_tool@%:@* }" "$tch_tool_is"
     AS_CASE([$tch_tool_minimum],
         [""], [],
         [none], [AC_MSG_ERROR([$tch_tool_is, which $2 does not work with])],

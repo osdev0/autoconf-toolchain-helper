@@ -88,9 +88,10 @@ Each macro is documented in a comment above its definition.
   the linker, if the build runs it directly, and the commands that the build
   runs on what is linked, and the object format to build and the linker for
   Clang to link with, and those of a C++ compiler, if any. It tells GCC from
-  Clang.
-- `TCH_COMPILER_VERSION` refuses compilers other than GCC and Clang, and those
-  older than a minimum, or refused by a minimum of `none`.
+  Clang, and refuses other compilers, and those and the LLVM commands older
+  than the oldest that the macros work with (see Requirements).
+- `TCH_COMPILER_VERSION` refuses compilers older than a minimum, or refused by
+  a minimum of `none`.
 - `TCH_FLAGS` sets the flags of what is built, checks that each compiler works
   with them, targets the architecture, where its macro is given, and emits the
   object format, where `TCH_TOOLCHAIN` names one, going by an object that it
@@ -129,6 +130,7 @@ Each macro is documented in a comment above its definition.
 
 ## Requirements
 
-Autoconf 2.70 or later, or an aclocal that knows `AC_CONFIG_MACRO_DIRS`, a POSIX
-shell and utilities, such as `awk`, `grep`, `od`, and `sed`, and GCC or Clang,
-with GNU ld, gold, or LLD.
+Autoconf 2.70 or later, or an aclocal that knows `AC_CONFIG_MACRO_DIRS`, a
+POSIX shell and utilities, such as `awk`, `grep`, `od`, and `sed`, and GCC 4.8
+or Clang 6 or later, with GNU ld, gold, or LLD 6 or later, and of the LLVM
+tools that the macros know, those of LLVM 6 or later.
