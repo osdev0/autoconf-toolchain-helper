@@ -787,8 +787,8 @@ int tch_entry(void) {
 #ifdef TCH_PART_CXX
     tch_data += tch_part_cxx(2) + tch_asm_cxx[[0]];
 #endif
-    return tch_function_1(tch_data) + tch_pad_1(2) + tch_function_2(3)
-         + tch_pad_2(4) + tch_function_3(5) + tch_pad_3(*tch_pointer);
+    return tch_function_1(tch_data) + tch_pad_1(2) + tch_function_2(3) + tch_pad_2(4)
+         + tch_function_3(5) + tch_pad_3(*tch_pointer);
 }
 
 #ifdef __cplusplus
@@ -859,29 +859,38 @@ TCH_EOF
 #   define TCH_ALIGNED tch_aligned_cxx
 #endif
 
-    .section .text.tch_asm, "ax"
-    .globl TCH_ASM
+.section .text.tch_asm, "ax"
+.globl TCH_ASM
+.type TCH_ASM, %function
 TCH_ASM:
     nop
-    .p2align 6
+.size TCH_ASM, . - TCH_ASM
+.balign 64
 #ifndef TCH_LLD
-    .globl TCH_ALIGNED
+.globl TCH_ALIGNED
+.type TCH_ALIGNED, %function
 TCH_ALIGNED:
-#else
-tch_asm_aligned:
-#endif
     nop
+.size TCH_ALIGNED, . - TCH_ALIGNED
+#else
+.type tch_asm_aligned, %function
+tch_asm_aligned:
+    nop
+.size tch_asm_aligned, . - tch_asm_aligned
+#endif
 
 #ifdef TCH_LLD
-    .section .data.tch_asm, "aw"
-    .byte 1
-    .p2align 6
-    .globl TCH_ALIGNED
+.section .data.tch_asm, "aw"
+.byte 1
+.balign 64
+.globl TCH_ALIGNED
+.type TCH_ALIGNED, %object
 TCH_ALIGNED:
-    .byte 2
+.byte 2
+.size TCH_ALIGNED, . - TCH_ALIGNED
 #endif
 
-    .section .note.GNU-stack, "", %progbits
+.section .note.GNU-stack, "", %progbits
 TCH_EOF
     cat >conftest.lds <<'TCH_EOF'
 ENTRY(tch_entry)
