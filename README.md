@@ -22,8 +22,6 @@ autoreconf -fvi
 ```m4
 AC_CONFIG_MACRO_DIRS([m4 autoconf-toolchain-helper])
 
-TCH_PROG_GNU_MAKE([3.81])
-
 TCH_GET_PROG([CC_FOR_TARGET], [cc], [tool])
 TCH_GET_PROG([LD_FOR_TARGET], [ld], [tool], [no-err])
 TCH_GET_PROG([OBJCOPY_FOR_TARGET], [objcopy], [tool])
@@ -68,17 +66,13 @@ A build in C++ alone leaves the C compiler and its flags blank.
 - `tch_compiler_version.m4`: `TCH_COMPILER_VERSION`.
 - `tch_get_prog.m4`: `TCH_GET_PROG`, which finds a program the user names, or
   else a default, as an absolute path.
-- `tch_prog_gnu_make.m4`: `TCH_PROG_GNU_MAKE`, which checks for GNU make no
-  older than a minimum.
 - `tch_rel2abs.m4`: `TCH_REL2ABS`, which `TCH_GET_PROG` uses to make paths
   absolute.
-- `ax_check_gnu_make.m4`: `AX_CHECK_GNU_MAKE` of the Autoconf Archive, which
-  `TCH_PROG_GNU_MAKE` uses.
 - `ax_prog_cc_for_build.m4`: `AX_PROG_CC_FOR_BUILD` of the Autoconf Archive,
   which finds the C compiler of the build system, as `CC_FOR_BUILD`, for the
   tools that a build builds and runs.
 
-The two files of the Autoconf Archive are its latest versions, unchanged.
+The file of the Autoconf Archive is its latest version, unchanged.
 
 Each macro is documented in a comment above its definition.
 
