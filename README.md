@@ -1,7 +1,7 @@
 # autoconf-toolchain-helper
 
-Autoconf macros for configure scripts of builds that compile and link programs
-with GCC or Clang, in C, C++, or both, hosted or freestanding, native or cross.
+Autoconf macros for configure scripts of builds that compile and link
+freestanding programs with GCC or Clang, in C, C++, or both, native or cross.
 They find the programs that the build runs, check that the toolchain is one
 that the build works with and builds it correctly, set Clang up for the target,
 and probe the toolchain for flags, so that a configuration that would not work
@@ -76,7 +76,7 @@ A build in C++ alone leaves the C compiler and its flags blank.
   `TCH_PROG_GNU_MAKE` uses.
 - `ax_prog_cc_for_build.m4`: `AX_PROG_CC_FOR_BUILD` of the Autoconf Archive,
   which finds the C compiler of the build system, as `CC_FOR_BUILD`, for the
-  tools that a build builds and runs, which `TCH_TOOLCHAIN` can then check.
+  tools that a build builds and runs.
 
 The two files of the Autoconf Archive are its latest versions, unchanged.
 
@@ -92,9 +92,9 @@ Each macro is documented in a comment above its definition.
 - `TCH_COMPILER_VERSION` refuses compilers other than GCC and Clang, and those
   older than a minimum, or refused by a minimum of `none`.
 - `TCH_FLAGS` sets the flags of what is built, checks that each compiler works
-  with them, targets the architecture, where its macro is given, as a program
-  of the host's need not give one, and emits the object format, going by an
-  object that it compiles, and runs the checks given.
+  with them, targets the architecture, where its macro is given, and emits the
+  object format, where `TCH_TOOLCHAIN` names one, going by an object that it
+  compiles, and runs the checks given.
 - `TCH_LINKER` checks that the linker is GNU ld, gold, or LLD, for ELF builds,
   and not older than a minimum, that the compiler runs the linker that
   `-fuse-ld` asks for, has Clang link where it would hand the link over to
@@ -114,8 +114,7 @@ Each macro is documented in a comment above its definition.
   add flags that the compiler or the linker takes, or with which the test
   program still links correctly.
 - `TCH_PACK_RELATIVE_RELOCS` packs relative relocations where the linker can,
-  the test program still links correctly, and a program that links a shared
-  library still loads.
+  and the test program still links correctly.
 - `TCH_DRIVER_COMPILES_SOURCE` and `TCH_DRIVER_ELF_FLAGS` are for checks of a
   project's own, such as of what a flag does that some compilers take and
   ignore.

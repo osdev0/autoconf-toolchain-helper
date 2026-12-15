@@ -483,37 +483,6 @@ tch_lto_options() {
     done
 }
 
-# Succeed unless a program linked with compile flags of the compiler that
-# links, linker flags, and the flags that pack relative relocations, the
-# arguments, links a shared library and
-# would then not load: glibc 2.36 and later refuse RELR tables but where the
-# program requires GLIBC_ABI_DT_RELR, which --pack-dyn-relocs leaves out, and
-# older ones refuse a program that requires it, which GNU ld 2.38 has it do
-# even of a glibc that does not define it.
-tch_relr_loads() {
-    printf 'int main(void) { return 0; }\n' >conftest_main.c
-    tch_capture $tch_lcc $tch_lclang $tch_lcflags $[1] -w -c -x $tch_llang conftest_main.c \
-        -o conftest_main.o || return 0
-    if test -n "$tch_ld"; then
-        tch_trace="$(LC_ALL=C $tch_ld $tch_ldflags $[2] $[3] --trace conftest_main.o \
-            -o conftest_main 2>/dev/null)" || return 0
-    else
-        tch_trace="$(LC_ALL=C $tch_lcc $tch_lclang $tch_lcflags $[1] $tch_ldflags $[2] $[3] -w \
-            -Wl,--trace conftest_main.o -o conftest_main 2>/dev/null)" || return 0
-    fi
-    tch_libs="$(printf '%s\n' "$tch_trace" | tr -d '()' | $GREP '\.so[[.0-9]]*$')"
-    test -n "$tch_libs" || return 0
-    case "$[3]" in
-        *pack-dyn-relocs*) return 1 ;;
-    esac
-    $GREP -q GLIBC_ABI_DT_RELR conftest_main || return 0
-    for tch_lib in $tch_libs; do
-        case "${tch_lib##*/}" in
-            libc.so.*) $GREP -q GLIBC_ABI_DT_RELR "$tch_lib" || return 1 ;;
-        esac
-    done
-}
-
 # Succeed if the compiler that links, where it links, takes a flag, the first
 # argument, when linking nothing after its compile flags, the second, and
 # linker flags, the third: no diagnostic names it, as Clang warns of the flags
@@ -1256,12 +1225,12 @@ tch_link_driver
 # build. Each compiler named is first checked to work with them, as the checks
 # would otherwise blame a missing feature, to define the architecture macro,
 # given as its name, with its value where that matters (e.g. "__riscv_xlen
-# 64"), unless it is empty, as for a program of the host's that builds for any
-# architecture, and to emit objects of the format that TCH_TOOLCHAIN names. The
-# architecture is its name for messages, and the Clang triple what Clang is
-# given (e.g. x86_64-unknown-none-elf), or nothing for its own. The
-# architecture flags are those of the C and C++ flags that pick the
-# architecture (e.g. -m32, with which x86-64 compilers build for i686).
+# 64"), unless it is empty, and to emit objects of the format that
+# TCH_TOOLCHAIN names, if it names one. The architecture is its name for
+# messages, and the Clang triple what Clang is given (e.g.
+# x86_64-unknown-none-elf), or nothing for its own. The architecture flags are
+# those of the C and C++ flags that pick the architecture (e.g. -m32, with
+# which x86-64 compilers build for i686).
 AC_DEFUN([TCH_FLAGS], [
     tch_name="$2"
     tch_arch="$3"
@@ -1833,10 +1802,8 @@ AC_DEFUN([TCH_PATH_CHARACTER], [
 # Packs relative relocations, as RELR tables take a fraction of the room, where
 # the linker can, and the test program that tch_test_link links then still
 # links correctly and is taken by the commands named in TCH_TOOLCHAIN, as
-# older ones do not know RELR, where what is built is ELF, and a program of
-# it that links a shared library then still loads, as tch_relr_loads says.
-# LLD before 15 only knows --pack-dyn-relocs. To come after TCH_LINKER, as
-# TCH_TEST_LINK does.
+# older ones do not know RELR, where what is built is ELF. LLD before 15 only
+# knows --pack-dyn-relocs. To come after TCH_LINKER, as TCH_TEST_LINK does.
 AC_DEFUN([TCH_PACK_RELATIVE_RELOCS], [
     _TCH_LINK_FLAGS([$1])
     tch_unpacked_ldflags="$$1_LDFLAGS"
@@ -1851,9 +1818,7 @@ AC_DEFUN([TCH_PACK_RELATIVE_RELOCS], [
         AC_MSG_CHECKING([whether relative relocations can be packed for $tch_name])
         tch_write_test
         tch_test_link "$$1_CFLAGS" "$$1_CXXFLAGS" "$$1_LDFLAGS"
-        AS_IF([test -z "$tch_test_error" &&
-               tch_relr_loads "$tch_lvflags" "$tch_unpacked_ldflags" \
-                   "${$1_LDFLAGS@%:@"$tch_unpacked_ldflags"}"],
+        AS_IF([test -z "$tch_test_error"],
             [AC_MSG_RESULT([yes])],
             [AC_MSG_RESULT([no])
              $1_LDFLAGS="$tch_unpacked_ldflags"])
