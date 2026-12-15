@@ -273,7 +273,7 @@ tch_ld_help() {
 
 # Succeed if the help of the linker lists a flag, given the compile flags and
 # linker flags as tch_ld_help is. Help lines name a flag with one dash or two,
-# and may follow it with a comma, an "=" or a "@<:@" for its value.
+# and may follow it with a comma, an "=", or a "@<:@" for its value.
 tch_ld_lists_flag() {
     tch_ld_help "$[2]" "$[3]" | $EGREP -q '(^|[[[:space:]]])-?'"$[1]"'([[[:space:],=@<:@]]|$)'
 }
@@ -488,9 +488,9 @@ tch_lto_options() {
     done
 }
 
-# Set tch_lto_plugin to yes where the compiler that links is Clang and its flags
-# with the compile flags of what is being checked of it and linker flags, the
-# arguments, enable LTO, as it then hands the linker its plugin, or else to
+# Set tch_lto_plugin to yes where the compiler that links is Clang and its
+# flags with the compile flags of what is being checked of it and linker flags,
+# the arguments, enable LTO, as it then hands the linker its plugin, or else to
 # nothing.
 tch_lto_plugin_of() {
     tch_lto_plugin=""
@@ -1575,14 +1575,14 @@ AC_DEFUN([TCH_DRIVER_COMPILES_WITH], [
 # Checks that the linker is GNU ld, gold, or LLD, by its banner, where what is
 # built is ELF, as the build relies on how these link ELF objects, and that it
 # is no older than any minimum given for it, GNU ld and gold by the release of
-# binutils, which none refuses outright. Where a compiler links, it also checks
-# that the linker that runs is the one that -fuse-ld asks for, as some
+# binutils, which "none" refuses outright. Where a compiler links, it also
+# checks that the linker that runs is the one that -fuse-ld asks for, as some
 # compilers ignore it on some targets, and has Clang link as for Linux on the
 # same architecture, where it runs the linker itself, without that target's
-# configuration files, where it hands the link over to another compiler
-# driver, as it does on some targets, or runs another linker, as Clang 10 and
-# older do for RISC-V. Where the flags of a Clang enable LTO, it gives LTO what
-# Clang leaves out of LTO objects. A linker that prints no banner is left to
+# configuration files, where it hands the link over to another compiler driver,
+# as it does on some targets, or runs another linker, as Clang 10 and older do
+# for RISC-V. Where the flags of a Clang enable LTO, it gives LTO what Clang
+# leaves out of LTO objects. A linker that prints no banner is left to
 # TCH_TEST_LINK.
 AC_DEFUN([TCH_LINKER], [
     _TCH_LINK_FLAGS([$1])
@@ -1659,9 +1659,9 @@ AC_DEFUN([TCH_LINKER], [
 # TCH_MIN_DRIVER_GNU_AS(VAR, minimum version)
 # Checks that the assembler that each compiler runs with the flags so far is no
 # older than the minimum, a release of GNU binutils, if it is GNU as, which
-# none refuses outright. GNU as is asked for its banner on its own, as one too
-# old for what the compiler passes fails before giving one. It is found in the
-# commands that the compiler prints, quoted or not, as "as" or "gas", maybe
+# "none" refuses outright. GNU as is asked for its banner on its own, as one
+# too old for what the compiler passes fails before giving one. It is found in
+# the commands that the compiler prints, quoted or not, as "as" or "gas", maybe
 # after a target, as several systems, such as OpenBSD, name GNU binutils with a
 # g before them. Clang assembles itself unless told not to, which its own
 # version covers. Linkers and the other tools are known by their banners,
@@ -1818,8 +1818,9 @@ AC_DEFUN([TCH_TEST_RESULT], [
 ])
 
 # TCH_LINKER_HAS_FLAG(VAR, flag, [action if not taken])
-# Adds a flag to <VAR>_LDFLAGS if the help of the linker lists it, as older GNU
-# ld take unknown flags for different ones (-no-pie for -n -o -pie).
+# Adds a flag to <VAR>_LDFLAGS if the help of the linker lists it, as older
+# versions of GNU ld take unknown flags for different ones (-no-pie for
+# -n -o -pie).
 AC_DEFUN([TCH_LINKER_HAS_FLAG], [
     _TCH_LINK_FLAGS([$1])
     AC_MSG_CHECKING([whether $tch_ld_name accepts $2])
@@ -1832,10 +1833,10 @@ AC_DEFUN([TCH_LINKER_HAS_FLAG], [
 
 # TCH_LINKER_HAS_Z_FLAG(VAR, keyword, [action if not taken])
 # Adds -z <keyword> to <VAR>_LDFLAGS unless the linker mentions it when linking
-# nothing with them, as LLD lists no keywords in its help and newer GNU ld stop
-# at --version before warning of unknown ones. Any mention counts, as gold does
-# not call it an error, as does one of -z itself, which linkers of other
-# formats than ELF may not know.
+# nothing with them, as LLD lists no keywords in its help and newer versions of
+# GNU ld stop at --version before warning of unknown ones. Any mention counts,
+# as gold does not call it an error, as does one of -z itself, which linkers of
+# other formats than ELF may not know.
 AC_DEFUN([TCH_LINKER_HAS_Z_FLAG], [
     _TCH_LINK_FLAGS([$1])
     AC_MSG_CHECKING([whether $tch_ld_name accepts -z $2 for $tch_name])
@@ -1880,9 +1881,9 @@ AC_DEFUN([TCH_DRIVER_LINKS_WITH], [
 # TCH_TOOL(variable, what needs it, minimums)
 # Checks that the command that a variable holds is no older than the minimum
 # given for what it is, by its banner, as tch_tool_version tells, the minimums
-# given as words in pairs (e.g. "GNU 2.38 LLVM 8" or "NASM 2.12", or "LD 2.38
-# GOLD 2.38 LLD 8" for a linker), which none refuses outright. A command of
-# none of those given passes.
+# given as words in pairs (e.g. "GNU 2.38 LLVM 8" or "NASM 2.12", or
+# "LD 2.38 GOLD 2.38 LLD 8" for a linker), which "none" refuses outright. A
+# command of none of those given passes.
 AC_DEFUN([TCH_TOOL], [
     AC_MSG_CHECKING([for the version of $$1])
     tch_tool="$(tch_tool_version $$1)"
