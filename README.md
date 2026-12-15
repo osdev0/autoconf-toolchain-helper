@@ -68,11 +68,6 @@ A build in C++ alone leaves the C compiler and its flags blank.
   else a default, as an absolute path.
 - `tch_rel2abs.m4`: `TCH_REL2ABS`, which `TCH_GET_PROG` uses to make paths
   absolute.
-- `ax_prog_cc_for_build.m4`: `AX_PROG_CC_FOR_BUILD` of the Autoconf Archive,
-  which finds the C compiler of the build system, as `CC_FOR_BUILD`, for the
-  tools that a build builds and runs.
-
-The file of the Autoconf Archive is its latest version, unchanged.
 
 Each macro is documented in a comment above its definition.
 
