@@ -98,7 +98,8 @@ Each macro is documented in a comment above its definition.
 - `TCH_LINKER` checks that the linker is GNU ld, gold, or LLD, for ELF builds,
   and not older than a minimum, that the compiler runs the linker that
   `-fuse-ld` asks for, has Clang link where it would hand the link over to
-  another compiler driver, and gives LTO what Clang leaves out of LTO objects.
+  another compiler driver, and gives LTO what Clang leaves out of LTO objects,
+  as Clang gives it to the compiler that it runs.
 - `TCH_MIN_DRIVER_GNU_AS` checks the GNU as that each compiler runs.
 - `TCH_TEST_LINK` links a test program, with a part from each compiler, with
   the flags, and stops where the linker links it wrongly, as some do without

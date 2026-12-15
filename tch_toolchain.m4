@@ -394,17 +394,14 @@ tch_links_via_driver() {
 }
 
 # Add to tch_lto_given, starting with a space, the options of LLVM's that LTO
-# is to be given through the linker, given the compile flags of what is being
-# checked, of the compiler being checked, unless given already, for what Clang
-# leaves out of LTO objects: the code model that the flags give, as versions
-# before 8 do, and the ABI, as some do for LoongArch and RISC-V, that the flags
-# give, or else that the compiler builds for by default, as its macros say,
-# under LLVM's names, where the IR does not hold them, with the extension that
-# the ABI passes floating-point values in, as LLVM 9 ignores it otherwise, if
-# LLD runs LTO or Clang hands the linker its plugin. The plugin of Clang 6
-# leaves out a code model other than its default, so that what then does not
-# fit fails to link, but for gold before 2.27, which truncates it without
-# failing, which this refuses.
+# is given through the linker, where LLD runs LTO, as options of its own where
+# the build runs it, or Clang links and hands the linker its plugin, as
+# tch_lto_plugin_of says, for the compiler being checked with compile flags,
+# the argument, unless given already. They give what Clang leaves out of LTO
+# objects where the IR lacks it, as Clang gives it to the compiler that it
+# runs: the code model, which versions before 8 leave out, and the ABI, which
+# some leave out, with the features of the target, which LLVM 9 ignores
+# otherwise.
 tch_lto_options() {
     tch_ir="$(LC_ALL=C $tch_cc $tch_clang $tch_cflags $[1] -w -S -emit-llvm -o - \
         -x $tch_lang /dev/null 2>/dev/null)"
@@ -412,45 +409,41 @@ tch_lto_options() {
         *"; ModuleID"*) ;;
         *) return ;;
     esac
+    tch_given="$(LC_ALL=C $tch_cc $tch_clang $tch_cflags $[1] -w -@%:@@%:@@%:@ -c -o /dev/null \
+        -x $tch_lang /dev/null 2>&1 | $AWK '/"-cc1"/ {
+            for (i = 1; i <= NF; i++) { gsub(/"/, "", $i); a[[i]] = $i }
+            for (i = 1; i <= NF; i++) {
+                if (a[[i]] ~ /^-mcmodel=/) print "code-model=" substr(a[[i]], 10)
+                else if (a[[i]] == "-mcode-model") print "code-model=" a[[i + 1]]
+                else if (a[[i]] == "-target-abi") print "target-abi=" a[[i + 1]]
+                else if (a[[i]] == "-target-feature") print "mattr=" a[[i + 1]]
+            }
+        }')"
     tch_model=""
-    tch_abi=""
-    for tch_flag in $tch_cc $tch_cflags $[1]; do
-        case "$tch_flag" in
-            -mcmodel=*) tch_model="${tch_flag#-mcmodel=}" ;;
-            -mabi=lp64*|-mabi=ilp32*) tch_abi="${tch_flag#-mabi=}" ;;
-            -mabi=*) tch_abi="" ;;
+    tch_abi_options=""
+    for tch_word in $tch_given; do
+        case "$tch_word" in
+            code-model=*) tch_model="${tch_word#code-model=}" ;;
         esac
     done
     case "$tch_ir" in
         *'"Code Model"'*) tch_model="" ;;
     esac
-    case "$tch_ir" in
-        *'"target-abi"'*) tch_abi="" ;;
-        # Without -mabi, it is the compiler's default, as its macros say.
-        *) test -n "$tch_abi" || tch_abi="$(LC_ALL=C $tch_cc $tch_clang $tch_cflags $[1] \
-            -w -dM -E -x $tch_lang /dev/null 2>/dev/null | $AWK '
-            $[2] == "__riscv_xlen" || $[2] == "__loongarch_grlen" { x = $[3] }
-            $[2] == "__riscv_float_abi_soft" { k = 1 }
-            $[2] == "__riscv_float_abi_single" { k = 1; f = "f" }
-            $[2] == "__riscv_float_abi_double" { k = 1; f = "d" }
-            $[2] == "__riscv_float_abi_quad" { k = 1; f = "q" }
-            $[2] == "__riscv_abi_rve" { e = 1 }
-            $[2] == "__loongarch_soft_float" { k = 1; f = "s" }
-            $[2] == "__loongarch_single_float" { k = 1; f = "f" }
-            $[2] == "__loongarch_double_float" { k = 1; f = "d" }
-            END { if (x && k) print (x == 64 ? "lp64" : "ilp32") (e ? "e" : f) }')" ;;
-    esac
-    case "$tch_model" in
-        medlow|normal) tch_model="small" ;;
-        medany) tch_model="medium" ;;
-        extreme) tch_model="large" ;;
+    case "$tch_given $tch_ir" in
+        *'"target-abi"'*) ;;
+        *target-abi=*)
+            for tch_word in $tch_given; do
+                case "$tch_word" in
+                    target-abi=*|mattr=*) tch_abi_options="$tch_abi_options -$tch_word" ;;
+                esac
+            done ;;
     esac
     # The plugin of Clang 6 leaves out a code model other than its default, so
     # that what then does not fit fails to link, but for gold before 2.27,
     # which truncates it without failing.
-    if test -z "$tch_ld" && test -z "$tch_lld_version" &&
+    if test "x$tch_lto_plugin" = "xyes" && test -z "$tch_lld_version" &&
         test -n "$tch_model" && test "x$tch_model" != "xsmall"; then
-        tch_clang_major="$($tch_cc -dM -E -x $tch_lang /dev/null 2>/dev/null |
+        tch_clang_major="$($tch_lcc -dM -E -x $tch_llang /dev/null 2>/dev/null |
             $SED -n 's/^#define __clang_major__ //p')"
         tch_gold="$(printf '%s\n' "$tch_banner" | tch_version_of |
             $SED -n 's/^GOLD //p')"
@@ -460,18 +453,12 @@ tch_lto_options() {
                  AC_MSG_ERROR([LTO with Clang 6 through gold $tch_gold builds for the small code model instead, which gold before 2.27 links wrongly without failing: link with LLD, or build without LTO])])
         fi
     fi
-    # LLVM 9 ignores the ABI without the extension that it passes
-    # floating-point values in.
-    tch_float=""
-    case "$tch_abi" in
-        *f) tch_float="+f" ;;
-        *d) tch_float="+d" ;;
-    esac
-    for tch_option in ${tch_model:+-code-model=$tch_model} ${tch_abi:+-target-abi=$tch_abi} \
-        ${tch_float:+-mattr=$tch_float}; do
-        if test -n "$tch_lld_version"; then
-            tch_lto_option="$(tch_ld_flag -mllvm $tch_option)"
-        elif test -z "$tch_ld"; then
+    for tch_option in ${tch_model:+-code-model=$tch_model} $tch_abi_options; do
+        if test -n "$tch_lld_version" && test -n "$tch_ld"; then
+            tch_lto_option="-mllvm=$tch_option"
+        elif test -n "$tch_lld_version"; then
+            tch_lto_option="-Wl,-mllvm,$tch_option"
+        elif test "x$tch_lto_plugin" = "xyes"; then
             tch_lto_option="-Wl,-plugin-opt=$tch_option"
         else
             continue
@@ -481,6 +468,66 @@ tch_lto_options() {
             *) tch_lto_given="$tch_lto_given $tch_lto_option" ;;
         esac
     done
+}
+
+# Set tch_lto_plugin to yes where the compiler that links is Clang and its flags
+# with the compile flags of what is being checked of it and linker flags, the
+# arguments, enable LTO, as it then hands the linker its plugin, or else to
+# nothing.
+tch_lto_plugin_of() {
+    tch_lto_plugin=""
+    test -z "$tch_ld" && test "x$tch_lcc_is_clang" = "xyes" &&
+        tch_enables_lto "$tch_lcc $tch_lcflags $[1] $tch_ldflags $[2]" && tch_lto_plugin="yes"
+}
+
+# Set tch_lto_given as tch_lto_options does, for each compiler that is Clang
+# and whose flags enable LTO, given the flags of what is being checked of the
+# compiler and of the C++ compiler, the first two arguments, and tch_lto_any to
+# yes where there is such a compiler, or else to nothing. With a third
+# argument, the first such compiler starts a check of what LTO is given.
+tch_lto_all() {
+    tch_lto_drv_was="$tch_drv"
+    tch_lto_given=""
+    tch_lto_any=""
+    for tch_lto_drv in $tch_drivers; do
+        tch_driver $tch_lto_drv
+        tch_lto_vflags="$[1]"
+        test "x$tch_lto_drv" = "xc" || tch_lto_vflags="$[2]"
+        test "x$tch_cc_is_clang" = "xyes" && tch_enables_lto "$tch_cc $tch_cflags $tch_lto_vflags" ||
+            continue
+        test -z "$[3]" || test -n "$tch_lto_any" ||
+            AC_MSG_CHECKING([what LTO is to be given for $tch_name])
+        tch_lto_any="yes"
+        tch_lto_options "$tch_lto_vflags"
+    done
+    tch_driver "$tch_lto_drv_was"
+}
+
+# Set tch_lto_ldflags to linker flags, the first argument, without what LTO was
+# given in them before, the second, and with what tch_lto_given holds that they
+# do not, which tch_lto_added is set to.
+tch_lto_ldflags() {
+    tch_lto_ldflags="$[1]"
+    if test -n "$[2]"; then
+        tch_lto_ldflags=""
+        set -f
+        for tch_word in $[1]; do
+            case " $[2] " in
+                *" $tch_word "*) ;;
+                *) tch_lto_ldflags="$tch_lto_ldflags $tch_word" ;;
+            esac
+        done
+        set +f
+        tch_lto_ldflags="${tch_lto_ldflags@%:@ }"
+    fi
+    tch_lto_added=""
+    for tch_word in $tch_lto_given; do
+        case " $tch_lto_ldflags " in
+            *" $tch_word "*) ;;
+            *) tch_lto_added="$tch_lto_added $tch_word" ;;
+        esac
+    done
+    tch_lto_ldflags="$tch_lto_ldflags$tch_lto_added"
 }
 
 # Succeed if the compiler that links, where it links, takes a flag, the first
@@ -1174,7 +1221,7 @@ tch_retry() {
             eval "tch_retry_all_$tch_retry_drv=\"\$tch_retry_taken\""
     done
     tch_driver "$tch_retry_drv_was"
-    tch_test_link "$[1] $tch_retry_c" "$[2] $tch_retry_cxx" "$[3]"
+    tch_retry_link "$[1] $tch_retry_c" "$[2] $tch_retry_cxx" "$[3]"
     case "$tch_test_error" in
         COMPILE*|LINK*) ;;
         *) return 0 ;;
@@ -1183,7 +1230,21 @@ tch_retry() {
         "x$tch_retry_c/$tch_retry_cxx" || return 0
     tch_retry_c="${tch_retry_all_c:-$tch_retry_c}"
     tch_retry_cxx="${tch_retry_all_cxx:-$tch_retry_cxx}"
-    tch_test_link "$[1] $tch_retry_c" "$[2] $tch_retry_cxx" "$[3]"
+    tch_retry_link "$[1] $tch_retry_c" "$[2] $tch_retry_cxx" "$[3]"
+}
+
+# Link the test program as tch_test_link does, with compile flags, the first
+# two arguments, and linker flags, the third, where TCH_TEST_LINK has
+# tch_lto_track set, with what LTO is given replaced as those compile flags
+# give it, and set tch_retry_ldflags to the linker flags that it links with.
+tch_retry_link() {
+    tch_retry_ldflags="$[3]"
+    if test -n "$tch_lto_track"; then
+        tch_lto_all "$[1]" "$[2]"
+        tch_lto_ldflags "$[3]" "$tch_lto_now"
+        tch_retry_ldflags="$tch_lto_ldflags"
+    fi
+    tch_test_link "$[1]" "$[2]" "$tch_retry_ldflags"
 }
 
 # Some flags would have the checks fail or leave files behind.
@@ -1513,25 +1574,17 @@ AC_DEFUN([TCH_LINKER], [
             [AC_MSG_RESULT([no])
              AC_MSG_ERROR([$tch_lcc ignores $tch_fuse_ld and runs another linker: $tch_banner])])
     ])
-    # What LTO is to be given for each compiler that is Clang and has it.
-    tch_linker_drv="$tch_drv"
-    tch_lto_given=""
-    tch_lto_any=""
-    for tch_lto_drv in $tch_drivers; do
-        tch_driver $tch_lto_drv
-        eval "tch_vflags=\"\$$1_$tch_suffix\""
-        test "x$tch_cc_is_clang" = "xyes" && tch_enables_lto "$tch_cc $tch_cflags $tch_vflags" ||
-            continue
-        test -n "$tch_lto_any" || AC_MSG_CHECKING([what LTO is to be given for $tch_name])
-        tch_lto_any="yes"
-        tch_lto_options "$tch_vflags"
-    done
-    tch_driver "$tch_linker_drv"
+    # What LTO is to be given for each compiler that is Clang and has it, which
+    # TCH_TEST_LINK gives again for the flags as they then stand.
+    tch_lto_plugin_of "$tch_lvflags" "$$1_LDFLAGS"
+    tch_lto_all "$$1_CFLAGS" "$$1_CXXFLAGS" check
     AS_IF([test -n "$tch_lto_any"], [
         tch_lto_said="${tch_lto_given@%:@ }"
         AC_MSG_RESULT([${tch_lto_said:-nothing}])
-        $1_LDFLAGS="$$1_LDFLAGS$tch_lto_given"
     ])
+    tch_lto_ldflags "$$1_LDFLAGS" ""
+    $1_LDFLAGS="$tch_lto_ldflags"
+    tch_lto_added_$1="$tch_lto_added"
 ])
 
 # TCH_MIN_DRIVER_GNU_AS(VAR, minimum version)
@@ -1585,7 +1638,9 @@ AC_DEFUN([TCH_MIN_DRIVER_GNU_AS], [
 # Where it links wrongly or not at all, it is built with the retry flags
 # (e.g. -Wa,-mno-relax -mno-relax, as some linkers misalign or do not link code
 # left to linker relaxation), as tch_retry says, and if it then links
-# correctly, so is what is built.
+# correctly, so is what is built. LTO is given what TCH_LINKER gave it again,
+# as Clang gives it to the compiler that it runs with the flags so far, and
+# with the retry flags.
 # Checks that the commands named in TCH_TOOLCHAIN take what the linker
 # links, and that LTO works, where the flags enable it, failing as
 # TCH_TEST_RESULT says otherwise, so also where the test program cannot be
@@ -1595,6 +1650,16 @@ AC_DEFUN([TCH_MIN_DRIVER_GNU_AS], [
 AC_DEFUN([TCH_TEST_LINK], [
     tch_check_script=m4_if([$2], [script], [1], [0])
     AC_MSG_CHECKING([whether $tch_ld_name links correctly for $tch_name])
+    tch_lto_track="${tch_lto_added_$1+set}"
+    _TCH_LINK_FLAGS([$1])
+    tch_lto_plugin_of "$tch_lvflags" "$$1_LDFLAGS"
+    AS_IF([test -n "$tch_lto_track"], [
+        tch_lto_all "$$1_CFLAGS" "$$1_CXXFLAGS"
+        tch_lto_ldflags "$$1_LDFLAGS" "$tch_lto_added_$1"
+        $1_LDFLAGS="$tch_lto_ldflags"
+        tch_lto_added_$1="$tch_lto_added"
+    ])
+    tch_lto_now="${tch_lto_added_$1-}"
     tch_write_test
     tch_test_link "$$1_CFLAGS" "$$1_CXXFLAGS" "$$1_LDFLAGS"
     tch_retry_by=""
@@ -1612,7 +1677,10 @@ AC_DEFUN([TCH_TEST_LINK], [
                        AS_IF([test -n "$tch_retry_c"],
                            [$1_CFLAGS="$$1_CFLAGS $tch_retry_c"])
                        AS_IF([test -n "$tch_retry_cxx"],
-                           [$1_CXXFLAGS="$$1_CXXFLAGS $tch_retry_cxx"])],
+                           [$1_CXXFLAGS="$$1_CXXFLAGS $tch_retry_cxx"])
+                       $1_LDFLAGS="$tch_retry_ldflags"
+                       AS_IF([test -n "$tch_lto_track"],
+                           [tch_lto_added_$1="$tch_lto_added"])],
                 [COMPILE*|LINK*], [tch_test_error="$tch_first_error"
                                    tch_test_compiler="$tch_first_compiler"])],
             [tch_test_error="$tch_first_error"
